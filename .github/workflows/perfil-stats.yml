@@ -1,0 +1,38 @@
+name: Atualiza os módulos de atividade
+
+on:
+  schedule:
+    - cron: "17 6 * * *" # 03:17 em Brasília, toda madrugada
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Gera os módulos
+        env:
+          # PERFIL_TOKEN: token pessoal só de leitura (Actions, Contents e Metadata) nos repositórios
+          # das automações, que são privados. O GITHUB_TOKEN padrão não enxerga esses repositórios.
+          GH_TOKEN: ${{ secrets.PERFIL_TOKEN }}
+          GH_USER: ${{ github.repository_owner }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "Segredo PERFIL_TOKEN ausente: nada a atualizar."; exit 0; fi
+          python profile/gen_stats.py
+
+      - name: Grava as mudanças
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add profile/stats-*.svg
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: atualiza os módulos de atividade"
+          git push
